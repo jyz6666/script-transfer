@@ -27,6 +27,12 @@ do
 	local realWindow, mainTab, settingsTab = nil, nil, nil
 	local groupCache = {}
 	local FILTER_GROUP = { ["账号"]=true, ["游戏信息"]=true, ["信息"]=true, ["玩家"]=true, ["社交"]=true, ["移动"]=true, ["飞行"]=true, ["服务器"]=true }
+	-- 哑对象兜底：未知方法返回哑对象，单个控件失败不阻断构建
+	local __BY_Dummy
+	__BY_Dummy = setmetatable({}, { __index = function() return function(...) return __BY_Dummy end end, __call = function() return __BY_Dummy end })
+	local function __BY_fallback(t)
+		return setmetatable(t, { __index = function() return function(...) return __BY_Dummy end end })
+	end
 	local function isFilteredButton(text)
 		text = tostring(text or "")
 		for _, kw in ipairs({ "复制加入", "Job ID", "Discord", "discord", "捐赠", "社区", "群组", "Rejoin", "rejoin", "服务器列表", "复制链接" }) do
@@ -81,13 +87,16 @@ do
 		end
 		function elem:AddColorPicker(cidx, copts) return newElement("ColorPicker", cidx, copts, self._group) end
 		if idx then registry[idx] = elem end
-		return elem
+		return __BY_fallback(elem)
 	end
 	-- 已删玩家/信息分区的悬空引用兜底（默认关，不出 UI）
 	for _, id in ipairs({ "Fly", "InfJump", "NoClip", "WalkSpeedEnabled", "InstantProximityPrompt" }) do newElement("Toggle", id, { Default = false }, nil)._stub = true end
 	newElement("Toggle", "AntiGameplayPause", { Default = true }, nil)._stub = true
 	newElement("Slider", "WalkSpeed", { Default = 32 }, nil)._stub = true
 	newElement("Slider", "FlySpeed", { Default = 60 }, nil)._stub = true
+	-- 缺失开关/选项自动哑对象：已删分区的 Toggles.X:OnChanged / .Value 不报错
+	setmetatable(Toggles, { __index = function(_, k) local e = newElement("Toggle", k, { Default = false }, nil) e._stub = true return e end })
+	setmetatable(Options, { __index = function(_, k) local e = newElement("Slider", k, { Default = 0 }, nil) e._stub = true return e end })
 
 	local function createReal(group, kind, idx, opts, elem)
 		if not group or not group._real or group._filtered then return end
@@ -157,10 +166,14 @@ do
 			local registry = (kind == "Toggle") and Toggles or Options
 			local existing = idx and registry[idx] or nil
 			if existing and not existing._stub and existing.Type == kind then return existing end
-			local elem = newElement(kind, idx, opts, group)
-			if group._filtered then elem._stub = true end
-			createReal(group, kind, idx, opts, elem)
-			return elem
+			local ok, elem = pcall(function()
+				local e = newElement(kind, idx, opts, group)
+				if group._filtered then e._stub = true end
+				createReal(group, kind, idx, opts, e)
+				return e
+			end)
+			if ok and elem then return elem end
+			local stub = newElement(kind, idx, opts, group) stub._stub = true return stub
 		end
 		function group:AddToggle(idx, opts) return add("Toggle", idx, opts) end
 		function group:AddSlider(idx, opts) return add("Slider", idx, opts) end
@@ -185,7 +198,7 @@ do
 		function group:AddDivider() return group end
 		function group:AddPlayerInfo() return group end
 		if not filtered then groupCache[cacheKey] = group end
-		return group
+		return __BY_fallback(group)
 	end
 
 	newTab = function(kind, prefix)
@@ -207,7 +220,7 @@ do
 			return g:AddButton(a, b)
 		end
 		function tab:AddToggle(idx, opts) return newGroupbox(self, "Left", "功能", "layers"):AddToggle(idx, opts) end
-		return tab
+		return __BY_fallback(tab)
 	end
 
 	local Library = { Toggles = Toggles, Options = Options, Unloaded = false, ToggleKeybind = nil, ScreenGui = { Destroy = function() end }, MainFrame = {} }
@@ -230,6 +243,8 @@ do
 		end
 		function window:CreateWindow(o) return Library:CreateWindow(o) end
 		function window:Destroy() Library:Unload() end
+		function window:SetGlow() return window end
+		window = __BY_fallback(window)
 		self._window = window
 		return window
 	end
@@ -246,7 +261,7 @@ do
 	end
 	function Library:Toggle() end
 	function Library:SetGlow() end
-	__BY_Library = Library
+	__BY_Library = __BY_fallback(Library)
 
 	local ThemeManager = {}
 	function ThemeManager:SetLibrary() end
@@ -256,7 +271,7 @@ do
 	function ThemeManager:ApplyToTab(tab)
 		if settingsTab then pcall(function() settingsTab:CreateThemeManager({ Name = "主题", Side = "Right" }) end) end
 	end
-	__BY_ThemeManager = ThemeManager
+	__BY_ThemeManager = __BY_fallback(ThemeManager)
 
 	local SaveManager = { Ignore = {} }
 	function SaveManager:SetLibrary() end
@@ -267,15 +282,19 @@ do
 	end
 	function SaveManager:BuildConfigSection(tab) return newGroupbox(newTab("Settings", ""), "Left", "账号", "settings") end
 	function SaveManager:LoadAutoloadConfig() end
-	__BY_SaveManager = SaveManager
+	__BY_SaveManager = __BY_fallback(SaveManager)
 
 	-- 已删玩家分区的悬空组引用兜底（不出 UI）
 	local dummyTab = newTab("Main", "")
 	MovementGroup = newGroupbox(dummyTab, "Left", "移动", "layers")
 	FlyGroup = newGroupbox(dummyTab, "Left", "飞行", "layers")
 	UserGroup = newGroupbox(dummyTab, "Left", "账号", "layers")
+	__BY_DummyTab = dummyTab
+	__BY_DummyGroup = UserGroup
 end
 -- ===== 适配层结束，以下为原核心（中文版）=====
+-- 清理删掉的 Discord 复制函数悬空引用兜底
+local fn121 = function() end
 
 -- 配置保存已删除：屏蔽文件读写 API，核心配置读写全部失效
 local writefile, readfile, makefolder, delfile, delfolder, listfiles, isfolder, isfile = nil, nil, nil, nil, nil, nil, nil, nil
@@ -811,13 +830,15 @@ repeat
             if (g8_2 * 3 + 3) * 17 % 4 == ((g8_2 * 3 + 3) * 17 + 4) % 4 then
                 gU = "Unknown"
                 pcall(fn141)
+                hm_1 = __BY_DummyGroup
+                Label = __BY_DummyGroup:AddLabel("会话时长")
             else
                 pcall(fn141)
-                hd_1 = (nil):AddLeftGroupbox("账号", "circle-user")
+                hd_1 = __BY_DummyTab:AddLeftGroupbox("账号", "circle-user")
                 hd_1:AddLabel(LocalPlayer("用户", gA.Name, gJ), true)
                 hd_1:AddLabel(LocalPlayer("状态", "免密钥", gJ), true)
                 hd_1:AddLabel(LocalPlayer("执行器", "未知", gJ), true)
-                gX = (nil):AddLeftGroupbox("游戏信息", "gamepad-2")
+                gX = __BY_DummyTab:AddLeftGroupbox("游戏信息", "gamepad-2")
                 gX:AddLabel(hl(gU .. " [" .. tostring(game.PlaceId) .. "]", Label), true)
                 gX:AddLabel(LocalPlayer("地点 ID", tostring(game.PlaceId), Label), true)
                 hm_1 = gX:AddLabel(LocalPlayer("会话时长", "0s", hc), true)
@@ -912,7 +933,7 @@ repeat
                     if hy_3:len() >= hy_3:gsub("(.)", "%1%1", kI % 3 % 2 + 1):len() then
                         hb_6:AddToggle("AutoBuyUpgrades", { Text = "自动购买升级", Default = false })
                         hb_6:AddDropdown("UpgradePriority", { Default = hk, Text = "升级优先级", Values = AutoBuyUpgradesGroup })
-                        hd_1 = (nil):AddRightGroupbox("自动重生", "rotate-ccw")
+                        hd_1 = __BY_DummyTab:AddRightGroupbox("自动重生", "rotate-ccw")
                     else
                         AutoBuyUpgradesGroup:AddToggle("AutoBuyUpgrades", { Text = "自动购买升级", Default = false })
                         AutoBuyUpgradesGroup:AddDropdown("UpgradePriority", { Text = "升级优先级", Values = hk, Default = hf })
