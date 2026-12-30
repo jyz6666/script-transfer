@@ -314,6 +314,9 @@ end
 -- 配置保存已删除：屏蔽文件读写 API，核心配置读写全部失效
 local writefile, readfile, makefolder, delfile, delfolder, listfiles, isfolder, isfile = nil, nil, nil, nil, nil, nil, nil, nil
 
+-- 已删推广函数兜底：fn200(给每分区加Discord组)/fn397(复制Discord邀请)清理时定义被删、调用点残留（1274行 t2_2(v)），空函数防 attempt to call nil 中断构建致空分区
+local fn200, fn397 = function() end, function() end
+
 
 local t2_2, t2_4
 local l7
