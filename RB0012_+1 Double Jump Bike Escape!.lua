@@ -1595,7 +1595,8 @@ tI_13 = fn590
 for k, v in nP do
     tI_13(v)
 end
-nf, tI_6, tI_8, Label, mS, tI_1 = nil, nil, nil, nil, nil, nil
+nf, tI_6, tI_8, Label, mS, tI_1 = nil, nil, __BY_DummyGroup, "", "", "" -- 二修: #mS/tI_8:AddLabel nil中断兜底
+local __BY_Tabs = nP
 tI_17 = 7
 repeat
     tI_13 = (tI_17 * 1 + 0) % 3 + 1
@@ -1666,6 +1667,8 @@ end
 tI_17 = tI_1 or mS
 mz, tI_1, mH, mE, connection2, connection3, mk = nil, nil, nil, nil, nil, nil, nil
 tI_13 = tI_17
+nP = __BY_Tabs
+if type(tI_8) ~= "table" then tI_8 = __BY_DummyGroup end
 tI_8:AddLabel(mU("服务器", tI_13, nK), true)
 tI_8:AddButton({ Text = "复制加入脚本（Job ID）", Func = onCopyJoinScript_JobID })
 mz = os.clock()
@@ -1684,6 +1687,7 @@ tI_10_1:AddToggle("AutoCollectCoins", { Text = "自动收集金币", Default = f
 tI_4 = nP.Shop:AddLeftGroupbox("胜利商店", "bike")
 tI_4:AddToggle("AutoBuyWinsShop", { Text = "自动购买胜利商店", Default = false })
 tI_14 = nP.Shop:AddLeftGroupbox("物品商店", "backpack")
+tI_1 = tI_1 or tI_14 -- 二修: 分支内tI_1:AddToggle nil兜底
 if (tI_4 and not tI_1 and (not mk or not mz) and (not mk and not mk and (not mz or not tI_4)) or (not tI_4 and mz or mk and tI_1 or not mH and mH and (not mH and tI_1))) and (((mz or tI_1) and (not mk or tI_1) or (tI_1 or mz or (tI_1 or mH))) and ((mk and tI_4 or (not tI_1 or tI_4)) and ((mH or not tI_1) and (tI_1 or tI_4)))) and not ((tI_4 and not tI_1 and (not mk or not mz) and (not mk and not mk and (not mz or not tI_4)) or (not tI_4 and mz or mk and tI_1 or not mH and mH and (not mH and tI_1))) and (((mz or tI_1) and (not mk or tI_1) or (tI_1 or mz or (tI_1 or mH))) and ((mk and tI_4 or (not tI_1 or tI_4)) and ((mH or not tI_1) and (tI_1 or tI_4))))) then
     tI_1:AddToggle("AutoBuyItemShop", { Text = "自动购买时间商店", Default = false })
     tI_1:AddToggle("AutoEquipBestItems", { Text = "自动装备最佳物品", Default = false })
