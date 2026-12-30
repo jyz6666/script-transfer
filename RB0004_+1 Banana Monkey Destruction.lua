@@ -28,8 +28,25 @@ do
 	local groupCache = {}
 	local FILTER_GROUP = { ["账号"]=true, ["游戏信息"]=true, ["信息"]=true, ["玩家"]=true, ["社交"]=true, ["移动"]=true, ["飞行"]=true, ["服务器"]=true }
 	-- 哑对象兜底：未知方法返回哑对象，单个控件失败不阻断构建
-	local __BY_Dummy
-	__BY_Dummy = setmetatable({}, { __index = function() return function(...) return __BY_Dummy end end, __call = function() return __BY_Dummy end })
+	local function __BY_newDummy()
+		local state = { value = false, callback = nil }
+		local obj = {}
+		local mt = {}
+		mt.__index = function(_, k)
+			if k == "Value" then return state.value end
+			if k == "SetValue" then return function(_, v) state.value = v if state.callback then pcall(state.callback, v) end return obj end end
+			if k == "OnChanged" then return function(a, b) state.callback = (type(b) == "function" and b) or (type(a) == "function" and a) or nil return obj end end
+			return function(...) return obj end
+		end
+		mt.__newindex = function(t, k, v)
+			if k == "Value" then state.value = v if state.callback then pcall(state.callback, v) end
+			elseif k == "OnChanged" then state.callback = v
+			else rawset(t, k, v) end
+		end
+		mt.__call = function() return obj end
+		return setmetatable(obj, mt)
+	end
+	local __BY_Dummy = __BY_newDummy()
 	local function __BY_fallback(t)
 		return setmetatable(t, { __index = function() return function(...) return __BY_Dummy end end })
 	end
@@ -48,7 +65,7 @@ do
 	newElement = function(kind, idx, opts, group)
 		opts = type(opts) == "table" and opts or {}
 		local registry = (kind == "Toggle") and Toggles or Options
-		local old = idx and registry[idx] or nil
+		local old = idx and rawget(registry, idx) or nil
 		local elem = { Type = kind, Value = opts.Default, _opts = opts, _handlers = (old and old._handlers) or {}, _group = group, Text = opts.Text }
 		if kind == "Toggle" and elem.Value == nil then elem.Value = false end
 		if kind == "Dropdown" and opts.Multi then
@@ -86,7 +103,7 @@ do
 			return newElement("KeyPicker", kidx, kopts, nil)
 		end
 		function elem:AddColorPicker(cidx, copts) return newElement("ColorPicker", cidx, copts, self._group) end
-		if idx then registry[idx] = elem end
+		if idx then rawset(registry, idx, elem) end
 		return __BY_fallback(elem)
 	end
 	-- 已删玩家/信息分区的悬空引用兜底（默认关，不出 UI）
@@ -164,7 +181,7 @@ do
 			if type(idx) == "table" then opts = idx idx = opts and (opts.Flag or opts.Text) end
 			opts = type(opts) == "table" and opts or {}
 			local registry = (kind == "Toggle") and Toggles or Options
-			local existing = idx and registry[idx] or nil
+			local existing = idx and rawget(registry, idx) or nil
 			if existing and not existing._stub and existing.Type == kind then return existing end
 			local ok, elem = pcall(function()
 				local e = newElement(kind, idx, opts, group)
